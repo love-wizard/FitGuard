@@ -1,0 +1,116 @@
+# Docker Volumes Configuration for FitGuard Pro
+# This file defines persistent volumes for data storage across container restarts
+
+# Database Volumes
+mongodb_data:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_mongodb_data/_data
+
+mongodb_config:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_mongodb_config/_data
+
+# Cache Volumes
+redis_data:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_redis_data/_data
+
+# Application Logs
+api_logs:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_api_logs/_data
+
+web_logs:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_web_logs/_data
+
+nginx_logs:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_nginx_logs/_data
+
+# AI Models and Cache
+ai_models:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_ai_models/_data
+
+# Uploaded Files
+uploads:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_uploads/_data
+
+# Backup Storage
+backups:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_backups/_data
+
+# Monitoring Data
+prometheus_data:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_prometheus_data/_data
+
+elasticsearch_data:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_elasticsearch_data/_data
+
+# SSL Certificates
+ssl_certs:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /var/lib/docker/volumes/fitguard_ssl_certs/_data
+
+# Development Volumes (for hot reload)
+dev_api:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /Users/zhongyunxiao/git/kode_project/api
+
+dev_web:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /Users/zhongyunxiao/git/kode_project/web
+
+dev_mobile:
+  driver: local
+  driver_opts:
+    type: none
+    o: bind
+    device: /Users/zhongyunxiao/git/kode_project/mobile

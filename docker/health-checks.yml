@@ -1,0 +1,69 @@
+# Docker Compose Health Checks Configuration
+# This file defines health check configurations for all services
+
+# Health Check Scripts Directory
+# Place custom health check scripts in docker/health-checks/
+
+# API Service Health Check
+api_health_check:
+  test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+
+# Web Service Health Check
+web_health_check:
+  test: ["CMD", "curl", "-f", "http://localhost:3000"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+
+# MongoDB Health Check
+mongodb_health_check:
+  test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 40s
+
+# Redis Health Check
+redis_health_check:
+  test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 30s
+
+# AI Service Health Check
+ai_service_health_check:
+  test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 90s
+
+# Nginx Health Check
+nginx_health_check:
+  test: ["CMD", "nginx", "-t"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 30s
+
+# Prometheus Health Check
+prometheus_health_check:
+  test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 30s
+
+# Elasticsearch Health Check
+elasticsearch_health_check:
+  test: ["CMD", "curl", "-f", "http://localhost:9200/_cluster/health"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s

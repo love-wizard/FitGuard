@@ -1,0 +1,231 @@
+version: '3.8'
+
+services:
+  # MongoDB Database for Testing
+  mongodb-test:
+    image: mongo:7.0
+    container_name: fitguard-mongodb-test
+    restart: "no"
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: test_admin
+      MONGO_INITDB_ROOT_PASSWORD: test_password
+      MONGO_INITDB_DATABASE: fitguard_test
+    volumes:
+      - mongodb_test_data:/data/db
+      - ./docker/mongodb/test-init:/docker-entrypoint-initdb.d
+    networks:
+      - fitguard-test-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Redis Cache for Testing
+  redis-test:
+    image: redis:7.2-alpine
+    container_name: fitguard-redis-test
+    restart: "no"
+    ports:
+      - "6380:6379"
+    command: redis-server --appendonly yes --requirepass test_redis_password
+    volumes:
+      - redis_test_data:/data
+    networks:
+      - fitguard-test-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # API Service for Testing
+  api-test:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: testing
+    container_name: fitguard-api-test
+    restart: "no"
+    ports:
+      - "8002:8000"
+    environment:
+      - ENVIRONMENT=testing
+      - MONGODB_URL=mongodb://test_admin:test_password@mongodb-test:27017/fitguard_test?authSource=admin
+      - REDIS_URL=redis://:test_redis_password@redis-test:6379/0
+      - JWT_SECRET_KEY=test_jwt_secret_key
+      - OSS_ACCESS_KEY_ID=test_oss_key
+      - OSS_ACCESS_KEY_SECRET=test_oss_secret
+      - OSS_ENDPOINT=test.oss.com
+      - OSS_BUCKET_NAME=test-bucket
+      - OPENAI_API_KEY=test_openai_key
+      - CLAUDE_API_KEY=test_claude_key
+      - LOG_LEVEL=DEBUG
+      - PYTEST_CURRENT_TEST=true
+    volumes:
+      - ./api:/app
+      - api_test_logs:/app/logs
+      - ai_test_models:/app/models
+    depends_on:
+      mongodb-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    networks:
+      - fitguard-test-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    command: ["python", "-m", "pytest", "tests/", "-v", "--tb=short"]
+
+  # Web Frontend for Testing
+  web-test:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: testing
+    container_name: fitguard-web-test
+    restart: "no"
+    ports:
+      - "3001:3000"
+    environment:
+      - NODE_ENV=test
+      - REACT_APP_API_URL=http://localhost:8002
+      - REACT_APP_WS_URL=ws://localhost:8002
+      - CI=true
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    depends_on:
+      - api-test
+    networks:
+      - fitguard-test-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    command: ["npm", "test", "--", "--coverage", "--watchAll=false"]
+
+  # AI Service for Testing
+  ai-service-test:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: ai-service-testing
+    container_name: fitguard-ai-service-test
+    restart: "no"
+    ports:
+      - "8003:8001"
+    environment:
+      - ENVIRONMENT=testing
+      - AI_SERVICE_PORT=8001
+      - MODEL_CACHE_PATH=/app/models
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - ai_test_models:/app/models
+      - ./api/src/ai:/app/src/ai
+    networks:
+      - fitguard-test-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # Test Database Seeder
+  test-seeder:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: testing
+    container_name: fitguard-test-seeder
+    restart: "no"
+    environment:
+      - ENVIRONMENT=testing
+      - MONGODB_URL=mongodb://test_admin:test_password@mongodb-test:27017/fitguard_test?authSource=admin
+      - REDIS_URL=redis://:test_redis_password@redis-test:6379/0
+    depends_on:
+      mongodb-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    networks:
+      - fitguard-test-network
+    command: ["python", "scripts/seed_test_data.py"]
+    profiles:
+      - seeding
+
+  # Integration Test Runner
+  integration-tests:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: testing
+    container_name: fitguard-integration-tests
+    restart: "no"
+    environment:
+      - ENVIRONMENT=testing
+      - MONGODB_URL=mongodb://test_admin:test_password@mongodb-test:27017/fitguard_test?authSource=admin
+      - REDIS_URL=redis://:test_redis_password@redis-test:6379/0
+      - API_URL=http://api-test:8000
+      - AI_SERVICE_URL=http://ai-service-test:8001
+    depends_on:
+      api-test:
+        condition: service_healthy
+      ai-service-test:
+        condition: service_healthy
+    networks:
+      - fitguard-test-network
+    command: ["python", "-m", "pytest", "tests/integration/", "-v", "--tb=short"]
+    profiles:
+      - integration
+
+  # E2E Test Runner
+  e2e-tests:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: e2e-testing
+    container_name: fitguard-e2e-tests
+    restart: "no"
+    environment:
+      - NODE_ENV=test
+      - REACT_APP_API_URL=http://api-test:8000
+      - REACT_APP_WS_URL=ws://api-test:8000
+    depends_on:
+      api-test:
+        condition: service_healthy
+      web-test:
+        condition: service_healthy
+    networks:
+      - fitguard-test-network
+    command: ["npm", "run", "test:e2e"]
+    profiles:
+      - e2e
+
+volumes:
+  mongodb_test_data:
+    driver: local
+  redis_test_data:
+    driver: local
+  api_test_logs:
+    driver: local
+  ai_test_models:
+    driver: local
+
+networks:
+  fitguard-test-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16

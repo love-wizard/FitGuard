@@ -1,0 +1,183 @@
+# Container Networking and Service Discovery Configuration
+# This file defines networking configurations for Docker Compose services
+
+version: '3.8'
+
+networks:
+  # Main application network
+  fitguard-network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.20.0.0/16
+          gateway: 172.20.0.1
+    driver_opts:
+      com.docker.network.bridge.name: fitguard-br
+      com.docker.network.driver.mtu: 1500
+
+  # Testing network (isolated)
+  fitguard-test-network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.21.0.0/16
+          gateway: 172.21.0.1
+    driver_opts:
+      com.docker.network.bridge.name: fitguard-test-br
+
+  # Production network (with security)
+  fitguard-prod-network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.22.0.0/16
+          gateway: 172.22.0.1
+    driver_opts:
+      com.docker.network.bridge.name: fitguard-prod-br
+      com.docker.network.driver.mtu: 1500
+
+  # External network for internet access
+  external-network:
+    external: true
+    name: bridge
+
+# Service Discovery Configuration
+services:
+  # Consul for service discovery (optional)
+  consul:
+    image: consul:1.16
+    container_name: fitguard-consul
+    restart: unless-stopped
+    ports:
+      - "8500:8500"
+    environment:
+      - CONSUL_BIND_INTERFACE=eth0
+      - CONSUL_CLIENT_INTERFACE=eth0
+    command: >
+      consul agent
+      -server
+      -bootstrap-expect=1
+      -ui
+      -bind=0.0.0.0
+      -client=0.0.0.0
+      -retry-join=consul
+      -data-dir=/consul/data
+    volumes:
+      - consul_data:/consul/data
+    networks:
+      - fitguard-network
+    profiles:
+      - service-discovery
+
+  # Traefik for reverse proxy and load balancing
+  traefik:
+    image: traefik:v3.0
+    container_name: fitguard-traefik
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080"  # Traefik dashboard
+    environment:
+      - TRAEFIK_API_DASHBOARD=true
+      - TRAEFIK_API_INSECURE=true
+      - TRAEFIK_PROVIDERS_DOCKER=true
+      - TRAEFIK_PROVIDERS_DOCKER_EXPOSEDBYDEFAULT=false
+      - TRAEFIK_ENTRYPOINTS_WEB_ADDRESS=:80
+      - TRAEFIK_ENTRYPOINTS_WEBSECURE_ADDRESS=:443
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./docker/traefik/traefik.yml:/etc/traefik/traefik.yml
+      - ./docker/traefik/dynamic.yml:/etc/traefik/dynamic.yml
+      - ./docker/ssl:/etc/traefik/ssl
+    networks:
+      - fitguard-network
+    profiles:
+      - traefik
+
+  # Redis Sentinel for high availability
+  redis-sentinel:
+    image: redis:7.2-alpine
+    container_name: fitguard-redis-sentinel
+    restart: unless-stopped
+    ports:
+      - "26379:26379"
+    command: redis-sentinel /etc/redis/sentinel.conf
+    volumes:
+      - ./docker/redis/sentinel.conf:/etc/redis/sentinel.conf
+    networks:
+      - fitguard-network
+    depends_on:
+      - redis
+    profiles:
+      - high-availability
+
+  # MongoDB Replica Set
+  mongodb-primary:
+    image: mongo:7.0
+    container_name: fitguard-mongodb-primary
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: fitguard_admin_password
+    volumes:
+      - mongodb_primary_data:/data/db
+      - ./docker/mongodb/replica-set-init.js:/docker-entrypoint-initdb.d/replica-set-init.js
+    networks:
+      - fitguard-network
+    command: mongod --replSet rs0 --bind_ip_all
+    profiles:
+      - high-availability
+
+  mongodb-secondary:
+    image: mongo:7.0
+    container_name: fitguard-mongodb-secondary
+    restart: unless-stopped
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: fitguard_admin_password
+    volumes:
+      - mongodb_secondary_data:/data/db
+    networks:
+      - fitguard-network
+    command: mongod --replSet rs0 --bind_ip_all
+    depends_on:
+      - mongodb-primary
+    profiles:
+      - high-availability
+
+  mongodb-arbiter:
+    image: mongo:7.0
+    container_name: fitguard-mongodb-arbiter
+    restart: unless-stopped
+    ports:
+      - "27019:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: fitguard_admin_password
+    volumes:
+      - mongodb_arbiter_data:/data/db
+    networks:
+      - fitguard-network
+    command: mongod --replSet rs0 --bind_ip_all
+    depends_on:
+      - mongodb-primary
+    profiles:
+      - high-availability
+
+volumes:
+  consul_data:
+    driver: local
+  mongodb_primary_data:
+    driver: local
+  mongodb_secondary_data:
+    driver: local
+  mongodb_arbiter_data:
+    driver: local

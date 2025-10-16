@@ -1,0 +1,271 @@
+# Container Resource Limits and Scaling Configuration
+# This file defines resource limits and scaling configurations for Docker Compose services
+
+version: '3.8'
+
+services:
+  # API Service with resource limits
+  api:
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 1G
+          cpus: '0.5'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        failure_action: pause
+        order: stop-first
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == worker
+        preferences:
+          - spread: node.labels.zone
+
+  # Web Service with resource limits
+  web:
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        failure_action: pause
+        order: stop-first
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == worker
+
+  # AI Service with higher resource limits
+  ai-service:
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2.0'
+        reservations:
+          memory: 2G
+          cpus: '1.0'
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 180s
+      update_config:
+        parallelism: 1
+        delay: 30s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: pause
+        order: stop-first
+      replicas: 2
+      placement:
+        constraints:
+          - node.labels.gpu == true
+        preferences:
+          - spread: node.labels.gpu_type
+
+  # MongoDB with resource limits
+  mongodb:
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 1G
+          cpus: '0.5'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      placement:
+        constraints:
+          - node.role == manager
+        preferences:
+          - spread: node.labels.storage
+
+  # Redis with resource limits
+  redis:
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      placement:
+        constraints:
+          - node.role == worker
+
+  # Nginx with resource limits
+  nginx:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == worker
+
+  # Prometheus with resource limits
+  prometheus:
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      placement:
+        constraints:
+          - node.role == manager
+
+  # Elasticsearch with resource limits
+  elasticsearch:
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 1G
+          cpus: '0.5'
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 180s
+      placement:
+        constraints:
+          - node.role == worker
+        preferences:
+          - spread: node.labels.storage
+
+# Resource monitoring and alerting
+x-resource-monitoring: &resource-monitoring
+  labels:
+    - "traefik.enable=true"
+    - "traefik.http.routers.monitoring.rule=Host(`monitoring.localhost`)"
+    - "traefik.http.routers.monitoring.tls=true"
+    - "traefik.http.services.monitoring.loadbalancer.server.port=9090"
+
+# Auto-scaling configuration
+x-auto-scaling: &auto-scaling
+  deploy:
+    update_config:
+      parallelism: 1
+      delay: 10s
+      failure_action: rollback
+      order: start-first
+    rollback_config:
+      parallelism: 1
+      delay: 5s
+      failure_action: pause
+      order: stop-first
+
+# Health check configuration
+x-health-checks: &health-checks
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 60s
+
+# Resource limits for different environments
+x-resource-limits-dev: &resource-limits-dev
+  deploy:
+    resources:
+      limits:
+        memory: 1G
+        cpus: '0.5'
+      reservations:
+        memory: 512M
+        cpus: '0.25'
+
+x-resource-limits-prod: &resource-limits-prod
+  deploy:
+    resources:
+      limits:
+        memory: 4G
+        cpus: '2.0'
+      reservations:
+        memory: 2G
+        cpus: '1.0'
+
+# Scaling policies
+x-scaling-policies: &scaling-policies
+  deploy:
+    replicas: 3
+    update_config:
+      parallelism: 1
+      delay: 10s
+      failure_action: rollback
+      order: start-first
+    rollback_config:
+      parallelism: 1
+      delay: 5s
+      failure_action: pause
+      order: stop-first
+    restart_policy:
+      condition: on-failure
+      delay: 5s
+      max_attempts: 3
+      window: 120s

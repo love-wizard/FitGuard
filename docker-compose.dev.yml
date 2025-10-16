@@ -1,0 +1,280 @@
+version: '3.8'
+
+services:
+  # MongoDB Database for Development
+  mongodb:
+    image: mongo:7.0
+    container_name: fitguard-mongodb-dev
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: fitguard_admin_password
+      MONGO_INITDB_DATABASE: fitguard_pro
+    volumes:
+      - mongodb_dev_data:/data/db
+      - mongodb_dev_config:/data/configdb
+      - ./docker/mongodb/init:/docker-entrypoint-initdb.d
+      - ./docker/mongodb/dev-init:/docker-entrypoint-initdb.d
+    networks:
+      - fitguard-dev-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Redis Cache for Development
+  redis:
+    image: redis:7.2-alpine
+    container_name: fitguard-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass fitguard_redis_password
+    volumes:
+      - redis_dev_data:/data
+      - ./docker/redis/redis.conf:/etc/redis/redis.conf
+    networks:
+      - fitguard-dev-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API Service for Development (with hot reload)
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: development
+    container_name: fitguard-api-dev
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - LOG_LEVEL=DEBUG
+      - MONGODB_URL=mongodb://admin:fitguard_admin_password@mongodb:27017/fitguard_pro?authSource=admin
+      - REDIS_URL=redis://:fitguard_redis_password@redis:6379/0
+      - JWT_SECRET_KEY=fitguard_jwt_secret_key_development
+      - OSS_ACCESS_KEY_ID=${OSS_ACCESS_KEY_ID:-dev_key}
+      - OSS_ACCESS_KEY_SECRET=${OSS_ACCESS_KEY_SECRET:-dev_secret}
+      - OSS_ENDPOINT=${OSS_ENDPOINT:-dev.oss.com}
+      - OSS_BUCKET_NAME=${OSS_BUCKET_NAME:-fitguard-pro-dev}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-dev_openai_key}
+      - CLAUDE_API_KEY=${CLAUDE_API_KEY:-dev_claude_key}
+      - PYTHONPATH=/app
+    volumes:
+      - ./api:/app
+      - api_dev_logs:/app/logs
+      - ai_dev_models:/app/models
+      - /app/__pycache__
+      - /app/.pytest_cache
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - fitguard-dev-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app"]
+
+  # Web Frontend for Development (with hot reload)
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: development
+    container_name: fitguard-web-dev
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - REACT_APP_API_URL=http://localhost:8000
+      - REACT_APP_WS_URL=ws://localhost:8000
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - api
+    networks:
+      - fitguard-dev-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    command: ["npm", "run", "dev"]
+
+  # Mobile Development Server
+  mobile:
+    build:
+      context: ./mobile
+      dockerfile: Dockerfile
+      target: development
+    container_name: fitguard-mobile-dev
+    restart: unless-stopped
+    ports:
+      - "8081:8081"  # Metro bundler
+      - "8082:8082"  # Debugger
+    environment:
+      - NODE_ENV=development
+      - REACT_NATIVE_PACKAGER_HOSTNAME=0.0.0.0
+      - REACT_APP_API_URL=http://localhost:8000
+      - REACT_APP_WS_URL=ws://localhost:8000
+    volumes:
+      - ./mobile:/app
+      - /app/node_modules
+      - /app/android/app/build
+      - /app/ios/build
+    depends_on:
+      - api
+    networks:
+      - fitguard-dev-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    command: ["npx", "react-native", "start", "--host", "0.0.0.0"]
+
+  # Nginx Reverse Proxy for Development
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: fitguard-nginx-dev
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx/nginx.dev.conf:/etc/nginx/nginx.conf
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+      - nginx_dev_logs:/var/log/nginx
+    depends_on:
+      - api
+      - web
+    networks:
+      - fitguard-dev-network
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # AI Service for Development
+  ai-service:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: ai-service
+    container_name: fitguard-ai-service-dev
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - LOG_LEVEL=DEBUG
+      - AI_SERVICE_PORT=8001
+      - MODEL_CACHE_PATH=/app/models
+    volumes:
+      - ai_dev_models:/app/models
+      - ./api/src/ai:/app/src/ai
+    networks:
+      - fitguard-dev-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    command: ["python", "-m", "src.ai.ai_service"]
+
+  # Development Tools
+  # MongoDB Express for database management
+  mongo-express:
+    image: mongo-express:1.0.0
+    container_name: fitguard-mongo-express-dev
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: admin
+      ME_CONFIG_MONGODB_ADMINPASSWORD: fitguard_admin_password
+      ME_CONFIG_MONGODB_URL: mongodb://admin:fitguard_admin_password@mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    depends_on:
+      - mongodb
+    networks:
+      - fitguard-dev-network
+    profiles:
+      - tools
+
+  # Redis Commander for cache management
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: fitguard-redis-commander-dev
+    restart: unless-stopped
+    ports:
+      - "8082:8081"
+    environment:
+      REDIS_HOSTS: local:redis:6379:0:fitguard_redis_password
+    depends_on:
+      - redis
+    networks:
+      - fitguard-dev-network
+    profiles:
+      - tools
+
+  # Mailhog for email testing
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: fitguard-mailhog-dev
+    restart: unless-stopped
+    ports:
+      - "1025:1025"  # SMTP
+      - "8025:8025"  # Web UI
+    networks:
+      - fitguard-dev-network
+    profiles:
+      - tools
+
+volumes:
+  mongodb_dev_data:
+    driver: local
+  mongodb_dev_config:
+    driver: local
+  redis_dev_data:
+    driver: local
+  api_dev_logs:
+    driver: local
+  ai_dev_models:
+    driver: local
+  nginx_dev_logs:
+    driver: local
+
+networks:
+  fitguard-dev-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.23.0.0/16

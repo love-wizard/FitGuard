@@ -1,0 +1,1356 @@
+openapi: 3.0.3
+info:
+  title: FitGuard Pro API
+  description: 智能健身动作分析App API
+  version: 1.0.0
+  contact:
+    name: FitGuard Pro Team
+    email: support@fitguardpro.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.fitguardpro.com/v1
+    description: Production server
+  - url: http://localhost:8000/v1
+    description: Development server
+  - url: http://localhost:8080/v1
+    description: Docker server
+
+security:
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      summary: 系统健康检查
+      description: 检查系统和服务状态
+      security: []
+      responses:
+        '200':
+          description: 系统健康
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /auth/login:
+    post:
+      summary: 用户登录
+      description: 用户登录认证
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: 认证失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/register:
+    post:
+      summary: 用户注册
+      description: 创建新用户账户
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: 注册失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/refresh:
+    post:
+      summary: 刷新令牌
+      description: 刷新访问令牌
+      responses:
+        '200':
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+
+  /users/profile:
+    get:
+      summary: 获取用户信息
+      description: 获取当前用户个人信息
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+    put:
+      summary: 更新用户信息
+      description: 更新当前用户个人信息
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+
+  /exercises:
+    get:
+      summary: 获取动作列表
+      description: 获取健身动作列表
+      parameters:
+        - name: category
+          in: query
+          description: 动作分类
+          schema:
+            type: string
+            enum: [upper, lower, core, stretch, yoga]
+        - name: difficulty
+          in: query
+          description: 难度等级
+          schema:
+            type: string
+            enum: [beginner, intermediate, advanced]
+        - name: page
+          in: query
+          description: 页码
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExerciseListResponse'
+
+  /exercises/{exerciseId}:
+    get:
+      summary: 获取动作详情
+      description: 获取特定动作的详细信息
+      parameters:
+        - name: exerciseId
+          in: path
+          required: true
+          description: 动作ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExerciseResponse'
+
+  /sessions:
+    post:
+      summary: 创建训练会话
+      description: 创建新的训练会话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+
+  /sessions/{sessionId}:
+    get:
+      summary: 获取会话详情
+      description: 获取训练会话详情
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: 会话ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+
+  /sessions/{sessionId}/end:
+    put:
+      summary: 结束训练会话
+      description: 结束当前训练会话
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: 会话ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 结束成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSummaryResponse'
+
+  /analysis/frame:
+    post:
+      summary: 单帧分析
+      description: 分析单帧图像
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FrameAnalysisRequest'
+      responses:
+        '200':
+          description: 分析成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrameAnalysisResponse'
+
+  /analysis/upload:
+    post:
+      summary: 上传视频分析
+      description: 上传视频进行离线分析
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VideoUploadRequest'
+      responses:
+        '202':
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+
+  /analysis/status/{uploadId}:
+    get:
+      summary: 获取分析状态
+      description: 获取视频分析状态
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          description: 上传ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisStatusResponse'
+
+  /analysis/report/{reportId}:
+    get:
+      summary: 获取分析报告
+      description: 获取详细分析报告
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          description: 报告ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisReportResponse'
+
+  /training/records:
+    get:
+      summary: 获取训练记录
+      description: 获取用户训练记录列表
+      parameters:
+        - name: exerciseId
+          in: query
+          description: 动作ID过滤
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          description: 开始日期
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          description: 结束日期
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          description: 页码
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingRecordListResponse'
+    post:
+      summary: 创建训练记录
+      description: 创建新的训练记录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTrainingRecordRequest'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingRecordResponse'
+
+  /risk/assessments:
+    get:
+      summary: 获取风险评估历史
+      description: 获取用户风险评估历史
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskAssessmentListResponse'
+
+  /ai/chat:
+    post:
+      summary: AI助手对话
+      description: 与AI助手进行对话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIChatRequest'
+      responses:
+        '200':
+          description: 对话成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIChatResponse'
+
+  /deployment/status:
+    get:
+      summary: 获取部署状态
+      description: 获取Docker部署状态
+      security:
+        - AdminAuth: []
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentStatusResponse'
+
+  /deployment/restart:
+    post:
+      summary: 重启服务
+      description: 重启Docker服务
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestartServiceRequest'
+      responses:
+        '200':
+          description: 重启成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /deployment/logs:
+    get:
+      summary: 获取服务日志
+      description: 获取Docker服务日志
+      security:
+        - AdminAuth: []
+      parameters:
+        - name: service
+          in: query
+          description: 服务名称
+          schema:
+            type: string
+        - name: lines
+          in: query
+          description: 日志行数
+          schema:
+            type: integer
+            default: 100
+        - name: since
+          in: query
+          description: 开始时间
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogsResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    AdminAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            status:
+              type: string
+              example: "healthy"
+            timestamp:
+              type: string
+              format: date-time
+            version:
+              type: string
+              example: "1.0.0"
+            services:
+              type: object
+              properties:
+                database:
+                  type: string
+                  example: "healthy"
+                redis:
+                  type: string
+                  example: "healthy"
+                ai_service:
+                  type: string
+                  example: "healthy"
+                storage:
+                  type: string
+                  example: "healthy"
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+        password:
+          type: string
+          minLength: 8
+          example: "password123"
+
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - username
+        - password
+        - profile
+      properties:
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+        username:
+          type: string
+          minLength: 3
+          maxLength: 20
+          example: "username"
+        password:
+          type: string
+          minLength: 8
+          example: "password123"
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+
+    UserProfile:
+      type: object
+      required:
+        - name
+        - age
+        - gender
+        - height
+        - weight
+        - fitnessLevel
+      properties:
+        name:
+          type: string
+          example: "User Name"
+        age:
+          type: integer
+          minimum: 18
+          maximum: 100
+          example: 25
+        gender:
+          type: string
+          enum: [male, female, other]
+          example: "male"
+        height:
+          type: number
+          minimum: 100
+          maximum: 250
+          example: 175
+        weight:
+          type: number
+          minimum: 30
+          maximum: 200
+          example: 70
+        fitnessLevel:
+          type: string
+          enum: [beginner, intermediate, advanced, expert]
+          example: "beginner"
+        goals:
+          type: array
+          items:
+            type: string
+          example: ["weight_loss", "muscle_gain"]
+        injuries:
+          type: array
+          items:
+            type: string
+          example: []
+        preferences:
+          type: object
+          properties:
+            language:
+              type: string
+              example: "zh-CN"
+            units:
+              type: string
+              enum: [metric, imperial]
+              example: "metric"
+            notifications:
+              type: boolean
+              example: true
+
+    AuthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            token:
+              type: string
+              example: "jwt_token_here"
+            expiresIn:
+              type: integer
+              example: 3600
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "user_id"
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+        username:
+          type: string
+          example: "username"
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+        subscription:
+          $ref: '#/components/schemas/Subscription'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+        isActive:
+          type: boolean
+          example: true
+
+    Subscription:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [free, pro, coach, enterprise]
+          example: "pro"
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        features:
+          type: array
+          items:
+            type: string
+          example: ["realtime_analysis", "offline_analysis"]
+
+    TokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+              example: "new_jwt_token"
+            expiresIn:
+              type: integer
+              example: 3600
+
+    UserResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/User'
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        profile:
+          type: object
+          properties:
+            name:
+              type: string
+            age:
+              type: integer
+            goals:
+              type: array
+              items:
+                type: string
+
+    ExerciseListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Exercise'
+            pagination:
+              $ref: '#/components/schemas/Pagination'
+
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "exercise_id"
+        name:
+          type: string
+          example: "Push-ups"
+        category:
+          type: string
+          enum: [upper, lower, core, stretch, yoga]
+          example: "upper"
+        difficulty:
+          type: string
+          enum: [beginner, intermediate, advanced]
+          example: "beginner"
+        description:
+          type: string
+          example: "经典的上肢训练动作"
+        instructions:
+          type: array
+          items:
+            type: string
+        videoUrl:
+          type: string
+          format: uri
+        imageUrl:
+          type: string
+          format: uri
+        equipment:
+          type: array
+          items:
+            type: string
+        muscleGroups:
+          type: array
+          items:
+            type: string
+
+    ExerciseResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Exercise'
+
+    CreateSessionRequest:
+      type: object
+      required:
+        - exerciseId
+        - type
+      properties:
+        exerciseId:
+          type: string
+          example: "exercise_id"
+        type:
+          type: string
+          enum: [realtime, offline]
+          example: "realtime"
+        settings:
+          type: object
+          properties:
+            cameraPosition:
+              type: string
+              enum: [front, side, back]
+              example: "front"
+            analysisMode:
+              type: string
+              enum: [basic, detailed, expert]
+              example: "detailed"
+            feedbackLevel:
+              type: string
+              enum: [minimal, normal, verbose]
+              example: "normal"
+        environment:
+          type: object
+          properties:
+            lighting:
+              type: string
+              enum: [poor, fair, good, excellent]
+              example: "good"
+            background:
+              type: string
+              enum: [cluttered, simple, plain]
+              example: "simple"
+            space:
+              type: string
+              enum: [limited, adequate, spacious]
+              example: "adequate"
+
+    SessionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+              example: "session_id"
+            userId:
+              type: string
+              example: "user_id"
+            exerciseId:
+              type: string
+              example: "exercise_id"
+            type:
+              type: string
+              example: "realtime"
+            status:
+              type: string
+              enum: [active, completed, cancelled, error]
+              example: "active"
+            startTime:
+              type: string
+              format: date-time
+            websocketUrl:
+              type: string
+              format: uri
+
+    SessionSummaryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+            endTime:
+              type: string
+              format: date-time
+            duration:
+              type: integer
+            summary:
+              type: object
+              properties:
+                averageScore:
+                  type: number
+                bestScore:
+                  type: number
+                consistency:
+                  type: number
+                riskAssessment:
+                  type: object
+                  properties:
+                    level:
+                      type: string
+                    factors:
+                      type: array
+                      items:
+                        type: string
+
+    FrameAnalysisRequest:
+      type: object
+      required:
+        - sessionId
+        - frameData
+        - timestamp
+      properties:
+        sessionId:
+          type: string
+          example: "session_id"
+        frameData:
+          type: string
+          example: "base64_encoded_image"
+        timestamp:
+          type: integer
+          format: int64
+          example: 1642248000000
+
+    FrameAnalysisResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            frameCount:
+              type: integer
+              example: 150
+            analysis:
+              type: object
+              properties:
+                overallScore:
+                  type: number
+                  example: 85.5
+                jointAngles:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    properties:
+                      angle:
+                        type: number
+                      optimal:
+                        type: number
+                      deviation:
+                        type: number
+                      score:
+                        type: number
+                movementQuality:
+                  type: object
+                  properties:
+                    smoothness:
+                      type: number
+                    consistency:
+                      type: number
+                    range:
+                      type: number
+                    speed:
+                      type: number
+                riskAssessment:
+                  type: object
+                  properties:
+                    level:
+                      type: string
+                      enum: [low, medium, high]
+                    factors:
+                      type: array
+                      items:
+                        type: string
+                    warnings:
+                      type: array
+                      items:
+                        type: string
+            feedback:
+              type: object
+              properties:
+                message:
+                  type: string
+                priority:
+                  type: string
+                  enum: [low, medium, high]
+                type:
+                  type: string
+                  enum: [correction, encouragement, warning]
+
+    VideoUploadRequest:
+      type: object
+      required:
+        - file
+        - exerciseId
+      properties:
+        file:
+          type: string
+          format: binary
+        exerciseId:
+          type: string
+        settings:
+          type: object
+
+    UploadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            uploadId:
+              type: string
+              example: "upload_id"
+            status:
+              type: string
+              example: "uploaded"
+            estimatedProcessingTime:
+              type: integer
+              example: 30
+
+    AnalysisStatusResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            uploadId:
+              type: string
+            status:
+              type: string
+              enum: [uploaded, processing, completed, failed]
+            progress:
+              type: integer
+              minimum: 0
+              maximum: 100
+            estimatedTimeRemaining:
+              type: integer
+
+    AnalysisReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+            sessionId:
+              type: string
+            exerciseId:
+              type: string
+            reportType:
+              type: string
+              enum: [realtime, offline, comparison]
+            overallScore:
+              type: number
+            analysisResults:
+              type: object
+            riskAssessment:
+              type: object
+            improvements:
+              type: object
+            videoAnalysis:
+              type: object
+            comparisonData:
+              type: object
+
+    TrainingRecordListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/TrainingRecord'
+            pagination:
+              $ref: '#/components/schemas/Pagination'
+
+    TrainingRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        sessionId:
+          type: string
+        exerciseId:
+          type: string
+        date:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+        sets:
+          type: integer
+        reps:
+          type: integer
+        weight:
+          type: number
+        intensity:
+          type: string
+          enum: [low, medium, high]
+        calories:
+          type: number
+        performance:
+          type: object
+          properties:
+            averageScore:
+              type: number
+            bestScore:
+              type: number
+            consistency:
+              type: number
+            improvement:
+              type: number
+
+    TrainingRecordResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/TrainingRecord'
+
+    CreateTrainingRecordRequest:
+      type: object
+      required:
+        - sessionId
+        - exerciseId
+      properties:
+        sessionId:
+          type: string
+        exerciseId:
+          type: string
+        duration:
+          type: integer
+        sets:
+          type: integer
+        reps:
+          type: integer
+        weight:
+          type: number
+        intensity:
+          type: string
+          enum: [low, medium, high]
+        calories:
+          type: number
+        notes:
+          type: string
+
+    RiskAssessmentListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  userId:
+                    type: string
+                  sessionId:
+                    type: string
+                  assessmentType:
+                    type: string
+                    enum: [realtime, post_session, periodic]
+                  riskLevel:
+                    type: string
+                    enum: [low, medium, high, critical]
+                  factors:
+                    type: object
+                  recommendations:
+                    type: object
+                  createdAt:
+                    type: string
+                    format: date-time
+
+    AIChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: "如何提高俯卧撑的质量？"
+        context:
+          type: object
+          properties:
+            exerciseId:
+              type: string
+            sessionId:
+              type: string
+
+    AIChatResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            response:
+              type: string
+            suggestions:
+              type: array
+              items:
+                type: string
+            relatedExercises:
+              type: array
+              items:
+                type: string
+
+    DeploymentStatusResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            environment:
+              type: string
+              example: "production"
+            containers:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  status:
+                    type: string
+                  uptime:
+                    type: integer
+                  memory_usage:
+                    type: string
+                  cpu_usage:
+                    type: string
+            volumes:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  size:
+                    type: string
+                  usage:
+                    type: string
+            networks:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  status:
+                    type: string
+
+    RestartServiceRequest:
+      type: object
+      required:
+        - service
+      properties:
+        service:
+          type: string
+          example: "api-service"
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Service restarted successfully"
+
+    LogsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            logs:
+              type: array
+              items:
+                type: string
+            service:
+              type: string
+            lines:
+              type: integer
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 100
+        pages:
+          type: integer
+          example: 5
+        hasNext:
+          type: boolean
+          example: true
+        hasPrev:
+          type: boolean
+          example: false
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              example: "Invalid input data"
+            details:
+              type: object
+              properties:
+                field:
+                  type: string
+                reason:
+                  type: string
