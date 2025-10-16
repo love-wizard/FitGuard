@@ -5,7 +5,7 @@
 FROM node:18-alpine as base
 
 # Set environment variables
-ENV NODE_ENV=production \
+ENV NODE_ENV=development \
     NEXT_TELEMETRY_DISABLED=1
 
 # Install system dependencies
@@ -19,22 +19,18 @@ WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
-COPY yarn.lock* ./
 
-# Install dependencies
-RUN npm ci --only=production
+# Clean install dependencies to fix ARM64 architecture issues
+RUN rm -rf node_modules package-lock.json && npm install --legacy-peer-deps
 
 # Development stage
 FROM base as development
 
-# Install development dependencies
-RUN npm install --only=development
-
 # Copy source code
 COPY . .
 
-# Create necessary directories
-RUN mkdir -p .next \
+# Create necessary directories for Vite
+RUN mkdir -p dist \
     && mkdir -p public
 
 # Expose port
@@ -43,6 +39,11 @@ EXPOSE 3000
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD curl -f http://localhost:3000 || exit 1
+
+# Set environment variables for development
+ENV NODE_ENV=development \
+    VITE_HOST=0.0.0.0 \
+    VITE_PORT=3000
 
 # Start development server
 CMD ["npm", "run", "dev"]
@@ -128,12 +129,12 @@ COPY package*.json ./
 RUN npm ci --only=production
 
 # Copy built application from build stage
-COPY --from=build /app/.next ./.next
+COPY --from=build /app/dist ./dist
 COPY --from=build /app/public ./public
-COPY --from=build /app/next.config.js ./
+COPY --from=build /app/vite.config.ts ./
 
 # Create necessary directories
-RUN mkdir -p .next \
+RUN mkdir -p dist \
     && mkdir -p public
 
 # Create non-root user
@@ -152,4 +153,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD curl -f http://localhost:3000 || exit 1
 
 # Start production server
-CMD ["npm", "start"]
+CMD ["npm", "run", "start"]

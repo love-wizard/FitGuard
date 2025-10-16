@@ -100,16 +100,18 @@ services:
     volumes:
       - ./web:/app
       - /app/node_modules
+      - /app/.next
     depends_on:
       - api
     networks:
       - fitguard-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:3000 || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 60s
+    command: ["sh", "-c", "npm run dev"]
 
   # Nginx Reverse Proxy
   nginx:
