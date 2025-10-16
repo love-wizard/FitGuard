@@ -169,20 +169,20 @@
 
 ### Implementation for User Story 2
 
-- [ ] T040 [P] [US2] Implement video upload service in api/src/storage/video_upload.py
-- [ ] T041 [P] [US2] Implement offline video analysis service in api/src/ai/offline_analysis.py
-- [ ] T042 [P] [US2] Implement video processing pipeline in api/src/ai/video_processing.py
-- [ ] T043 [US2] Implement offline analysis API endpoints in api/src/api/offline_analysis.py
-- [ ] T044 [US2] Implement analysis status tracking in api/src/services/analysis_status.py
-- [ ] T045 [P] [US2] Create video upload component for Android in mobile/src/components/VideoUpload.tsx
-- [ ] T046 [P] [US2] Create analysis report screen in mobile/src/screens/AnalysisReportScreen.tsx
-- [ ] T047 [P] [US2] Create video analysis history screen in mobile/src/screens/AnalysisHistoryScreen.tsx
-- [ ] T048 [P] [US2] Create report comparison component in mobile/src/components/ReportComparison.tsx
-- [ ] T049 [US2] Implement video upload service in mobile/src/services/videoUploadService.ts
-- [ ] T050 [US2] Implement analysis report service in mobile/src/services/reportService.ts
-- [ ] T051 [US2] Add video compression and optimization for Android
-- [ ] T052 [US2] Add progress tracking for video analysis
-- [ ] T053 [US2] Integrate with User Story 1 components for report generation
+- [x] T040 [P] [US2] Implement video upload service in api/src/storage/video_upload.py
+- [x] T041 [P] [US2] Implement offline video analysis service in api/src/ai/offline_analysis.py
+- [x] T042 [P] [US2] Implement video processing pipeline in api/src/ai/video_processing.py
+- [x] T043 [US2] Implement offline analysis API endpoints in api/src/api/offline_analysis.py
+- [x] T044 [US2] Implement analysis status tracking in api/src/services/analysis_status.py
+- [x] T045 [P] [US2] Create video upload component for Android in mobile/src/components/VideoUpload.tsx
+- [x] T046 [P] [US2] Create analysis report screen in mobile/src/screens/AnalysisReportScreen.tsx
+- [x] T047 [P] [US2] Create video analysis history screen in mobile/src/screens/AnalysisHistoryScreen.tsx
+- [x] T048 [P] [US2] Create report comparison component in mobile/src/components/ReportComparison.tsx
+- [x] T049 [US2] Implement video upload service in mobile/src/services/videoUploadService.ts
+- [x] T050 [US2] Implement analysis report service in mobile/src/services/reportService.ts
+- [x] T051 [US2] Add video compression and optimization for Android
+- [x] T052 [US2] Add progress tracking for video analysis
+- [x] T053 [US2] Integrate with User Story 1 components for report generation
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 

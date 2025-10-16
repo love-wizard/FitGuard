@@ -1,0 +1,59 @@
+# ESLint ignore file for mobile project
+
+# Node.js dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Coverage reports
+coverage/
+.nyc_output/
+
+# Minified files
+*.min.js
+*.min.css
+
+# Generated files
+android/app/build/
+ios/build/
+.expo/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# React Native specific
+android/
+ios/
+web-build/
+
+# Test files (if you want to ignore them)
+# *.test.js
+# *.test.ts
+# *.test.tsx
+# *.spec.js
+# *.spec.ts
+# *.spec.tsx
